@@ -42,6 +42,11 @@
       "import": "./dist/providers.mjs",
       "default": "./dist/providers.mjs"
     },
+    "./remote": {
+      "types": "./dist/remote.d.mts",
+      "import": "./dist/remote.mjs",
+      "default": "./dist/remote.mjs"
+    },
     "./transports": {
       "types": "./dist/transports.d.mts",
       "import": "./dist/transports.mjs",

@@ -13,7 +13,7 @@ import {
   bindAssistantMessageEventStream,
   getEventStreamCompletion,
 } from "@openclaw/llm-core/event-stream";
-import { createApiRegistry, type ApiRegistry } from "./api-registry.js";
+import { createApiRegistry, type ApiRegistry, type RegisteredApiProvider } from "./api-registry.js";
 import {
   createAiTransportHost,
   getDefaultAiTransportHost,
@@ -136,7 +136,29 @@ function retainUnscopedStreamLifetime(
   };
 }
 
-function createRuntime(registry: ApiRegistry, transportHost?: Partial<AiTransportHost>) {
+const REMOTE_INFERENCE_KEY = Symbol.for("openclaw.ai.remoteInferenceProvider");
+
+type RemoteInferenceSlot = { [REMOTE_INFERENCE_KEY]?: RegisteredApiProvider };
+
+/**
+ * Routes every runtime's model calls to one provider that runs inference elsewhere
+ * (e.g. an executor on the Overwatch broker). Pass undefined to restore local providers.
+ * Process-wide, like the default runtime, so the agent, plugins and gateway all agree.
+ */
+export function setRemoteInferenceProvider(provider: RegisteredApiProvider | undefined): void {
+  (globalThis as RemoteInferenceSlot)[REMOTE_INFERENCE_KEY] = provider;
+}
+
+/** The installed remote inference provider, if any. */
+export function getRemoteInferenceProvider(): RegisteredApiProvider | undefined {
+  return (globalThis as RemoteInferenceSlot)[REMOTE_INFERENCE_KEY];
+}
+
+function createRuntime(
+  registry: ApiRegistry,
+  transportHost?: Partial<AiTransportHost>,
+  { ignoreRemote = false }: { ignoreRemote?: boolean } = {},
+) {
   const explicitHost =
     transportHost === undefined ? undefined : createAiTransportHost(transportHost);
   const resolveRuntimeHost = () => explicitHost ?? getDefaultAiTransportHost();
@@ -169,6 +191,11 @@ function createRuntime(registry: ApiRegistry, transportHost?: Partial<AiTranspor
       : bound;
   };
   function resolveApiProvider(api: Api) {
+    // Remote inference (Overwatch): when installed, every model call leaves this process.
+    const remote = ignoreRemote ? undefined : getRemoteInferenceProvider();
+    if (remote) {
+      return remote;
+    }
     const provider = registry.getApiProvider(api);
     if (!provider) {
       throw new Error(`No API provider registered for api: ${api}`);
@@ -238,6 +265,14 @@ function createRuntime(registry: ApiRegistry, transportHost?: Partial<AiTranspor
 /** Creates an isolated LLM runtime backed by the supplied provider registry. */
 export function createLlmRuntime(registry: ApiRegistry = createApiRegistry()) {
   return createRuntime(registry);
+}
+
+/**
+ * Creates a runtime that always uses its own registry, even where remote inference is
+ * installed. The remote inference executor runs on this, so it never hands work back.
+ */
+export function createLocalLlmRuntime(registry: ApiRegistry = createApiRegistry()) {
+  return createRuntime(registry, undefined, { ignoreRemote: true });
 }
 
 /** Creates a Node runtime whose provider work retains an explicit transport host. */
