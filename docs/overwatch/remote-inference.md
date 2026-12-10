@@ -52,6 +52,19 @@ OPENCLAW_INFERENCE=overwatch node openclaw.mjs agent exec "Run a command" --json
 
 Tests: `npx vitest run -c vitest.overwatch-remote.config.ts`.
 
+One-command demo (a scripted model, no API key): `python3 scripts/overwatch/demo/demo.py`.
+Act 1 runs a turn through the broker; act 2 latches the e-stop and shows every call refused.
+
+On a real Overwatch node, such as an ow-node LXC on Proxmox, run as root inside it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/andrewhopper/openclawonair/overwatch/remote-inference/scripts/overwatch/proxmox-run.sh | bash
+```
+
+It installs Node 24 under `/opt/openclaw-overwatch` if needed, clones and builds this
+branch, and runs the demo with the node's own `overwatchd`. The demo uses a throwaway
+`OVERWATCH_HOME`, so the node's running daemon and its e-stop are not touched.
+
 ## Known limits
 
 - The CLI retries a refused call a few times before it gives up (four refusals for one
