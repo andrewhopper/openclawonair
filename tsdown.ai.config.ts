@@ -32,6 +32,7 @@ const config = {
     index: "packages/ai/src/index.ts",
     providers: "packages/ai/src/providers.ts",
     transports: "packages/ai/src/transports.ts",
+    remote: "packages/ai/src/remote/index.ts",
     diagnostics: "packages/ai/src/utils/diagnostics.ts",
     "event-stream": "packages/ai/src/utils/event-stream.ts",
     types: "packages/ai/src/types.ts",

@@ -5,6 +5,7 @@ import {
   type LlmRuntime,
 } from "@openclaw/ai";
 import { registerBuiltInApiProviders } from "@openclaw/ai/providers";
+import { installOverwatchInference, remoteInferenceRequested } from "@openclaw/ai/remote";
 import { bindStreamLlmRuntime } from "../../llm/model-runtime-binding.js";
 import { runPluginStreamConsumer } from "../../plugins/plugin-instance-scope.js";
 
@@ -22,6 +23,11 @@ function resetApiRegistry(runtime: ModelRegistryRuntime): void {
 
 /** Creates the runtime facts owned by one model-registry lifecycle. */
 export function initializeModelRegistryRuntime(owner: object): void {
+  // OPENCLAW_INFERENCE=overwatch: model calls go to an executor over the Overwatch broker,
+  // and the local provider registry below is only used for model metadata.
+  if (remoteInferenceRequested()) {
+    installOverwatchInference();
+  }
   const apiRegistry = createApiRegistry();
   const llmRuntime = { ...createLlmRuntime(apiRegistry), runStream: runPluginStreamConsumer };
   const runtime = { apiRegistry, llmRuntime };

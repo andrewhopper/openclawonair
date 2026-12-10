@@ -1,6 +1,7 @@
 import type { LlmRuntime } from "@openclaw/ai";
 import { notifyLlmRequestActivity, onLlmRequestActivity } from "@openclaw/ai/internal/runtime";
 import { createSystemPromptCacheBoundaryStripper } from "@openclaw/ai/internal/shared";
+import { getRemoteInferenceProvider } from "@openclaw/ai/remote";
 import { createBoundaryAwareStreamFnForModel } from "@openclaw/ai/transports";
 import { hasNonEmptyString as hasResolvedRuntimeApiKey } from "@openclaw/normalization-core/string-coerce";
 import { getStreamLlmRuntime } from "../../llm/model-runtime-binding.js";
@@ -133,6 +134,21 @@ export function selectEmbeddedAgentStream(params: EmbeddedAgentStreamParams): {
   });
   // Vertex and session-owned streams resolve their own auth.
   const keepStreamAuth = (streamFn: StreamFn) => streamFn;
+  // OPENCLAW_INFERENCE=overwatch: every model call leaves this process for an
+  // executor on the Overwatch broker. The executor holds the provider key, so no
+  // run credential is attached here and no local transport is ever built.
+  const remoteInference = getRemoteInferenceProvider();
+  if (remoteInference) {
+    return {
+      streamFn: wrapEmbeddedAgentStreamFn(remoteInference.streamSimple as StreamFn, {
+        runSignal: params.signal,
+        promptCacheKey: params.promptCacheKey?.trim() || undefined,
+        assertCurrent: params.assertCurrent,
+      }),
+      strategy: "overwatch-remote",
+      wrapApiKey: keepStreamAuth,
+    };
+  }
   if (params.providerStreamFn) {
     // Provider stream creation owns the plugin's cache-boundary capability.
     return wrapCredentialedStream(params.providerStreamFn, wrapOptions, "provider");
